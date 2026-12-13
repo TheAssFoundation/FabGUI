@@ -75,7 +75,7 @@ ldd "$(command -v fabcli)" | grep 'not found' || true
 Install FabCLI first, then clone and install FabGUI as your normal user:
 
 ```bash
-git clone https://github.com/LucipurrsDad/FabGUI.git
+git clone https://github.com/TheAssFoundation/FabGUI.git
 cd FabGUI
 bash install.sh
 ```
@@ -99,7 +99,7 @@ In **Authentication**, click **Sign in with Epic / Fab in terminal**, then follo
 No Git checkout is needed to update an existing installation. Run this as the account that owns FabGUI (not with `sudo`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/LucipurrsDad/FabGUI/main/update.sh | bash
+curl -fsSL https://raw.githubusercontent.com/TheAssFoundation/FabGUI/main/update.sh | bash
 ```
 
 The updater downloads the latest public `main` archive, replaces the installed `server.py` and `static/`, preserves settings and saved video, and restarts the `fabgui.service` user unit if present. To use a non-default install directory, set `FABGUI_DIR` before running the updater. To install the version in a local checkout instead, run `bash install.sh` from that checkout.

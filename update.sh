@@ -2,7 +2,7 @@
 # Update an existing FabGUI installation from the latest public GitHub main branch.
 set -euo pipefail
 
-REPOSITORY="LucipurrsDad/FabGUI"
+REPOSITORY="TheAssFoundation/FabGUI"
 BRANCH="main"
 INSTALL_DIR="${FABGUI_DIR:-$HOME/.local/share/fabgui}"
 ARCHIVE_URL="https://github.com/${REPOSITORY}/archive/refs/heads/${BRANCH}.tar.gz"
