@@ -217,6 +217,10 @@ Pick **Appearance → Glass → Mineral → RetroGL — An Arcade Inside** and t
 
 [Controls and renderer](docs/retrogl.md)
 
+## Verifying releases
+
+From the first signed release on, release tags `vX.Y.Z` are signed with the TheAssFoundation release key, fingerprint `<FULL_FINGERPRINT>`. The public key is [`KEYS.asc`](KEYS.asc), also at `https://github.com/TheAssFoundation.gpg` and on `keys.openpgp.org`. Compare the fingerprint from two of those places, then `gpg --import KEYS.asc` and `git verify-tag vX.Y.Z`. The AUR package builds from the signed tag and makepkg refuses a tag that is not signed by that key. Maintainer steps: [docs/releasing.md](docs/releasing.md).
+
 ## Security
 
 FabGUI's API only accepts requests from the FabGUI page itself. The server listens on `127.0.0.1` only, and every
