@@ -1,6 +1,8 @@
 import { createGlassScene } from "./liquidGL/glass-scene.js";
 import { minerals, mineralByKey, materialRenderer, amberInclusionDefaults } from "./mineralGL/profiles.js";
 import { riptideRanges, riptideChecks, riptidePresets } from "./mineralGL/riptide-settings.js";
+import { retroRanges, retroChecks, retroPresets } from "./mineralGL/retro-settings.js";
+import { jadeRanges, patinaRanges } from "./mineralGL/mineral-detail-settings.js";
 
 const STORAGE_KEY = "fabgui.appearance.v4";
 const WALLPAPERS = {
@@ -45,12 +47,21 @@ const ranges = {
     ["opalSpectrum", "opalSpectrum", "Spectral intensity", 0, 1.5, .01, .84, percent],
     ["opalScale", "opalScale", "Mineral scale", 16, 160, 1, 62, pixels],
     ["opalDepth", "opalDepth", "Internal depth", .15, 2, .01, 1, percent],
+    ["opalIor", "opalIor", "Index of refraction", 1, 2, .01, 1.45, (value) => value.toFixed(2)],
+    ["opalComplexity", "opalComplexity", "Mineral complexity", 0, 1, .01, .78, percent],
+    ["opalParallax", "opalParallax", "Internal parallax", 0, 1.5, .01, .8, percent],
+    ["opalReflectivity", "opalReflectivity", "Surface reflectivity", 0, 1.5, .01, .8, percent],
+    ["opalHighlight", "opalHighlight", "Edge highlight", 0, 2, .01, .88, percent],
   ],
   amberOptics: [
     ["amberInclusionDensity", "amberInclusionDensity", "Inclusion density", 0, 2, .01, amberInclusionDefaults.density,
       (value) => value === 0 ? "Off" : percent(value)],
     ["amberInclusionSize", "amberInclusionSize", "Inclusion size", .5, 1.55, .01, amberInclusionDefaults.size, percent],
     ["amberInclusionDepth", "amberInclusionDepth", "Inclusion depth", 0, 1, .01, amberInclusionDefaults.depth, percent],
+  ],
+  mineralOptics: [
+    ["mineralRefraction", "mineralRefraction", "Refraction", 0, 2, .01, 1, percent],
+    ["mineralViewAngle", "mineralViewAngle", "View angle", -1, 1, .01, 0, (value) => value.toFixed(2)],
   ],
   rubyOptics: [
     ["rubyTransparency", "rubyTransparency", "Transparency", 0, 1, .01, 0, percent],
@@ -68,7 +79,10 @@ const ranges = {
     ["slimeGlow", "slimeGlow", "Glow", 0, 1, .01, .57, percent],
     ["slimeEyeActivity", "slimeEyeActivity", "Eye Activity", 0, 1, .01, .52, percent],
   ],
+  ...jadeRanges,
+  ...patinaRanges,
   ...riptideRanges,
+  ...retroRanges,
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -88,19 +102,23 @@ const slimeChecks = { slimeAnimated: true, slimeEyes: true, slimeCursor: false }
 const materialControls = {
   slime: { ranges: ranges.slimeOptics, checks: slimeChecks },
   riptide: { ranges: Object.values(riptideRanges).flat(), checks: riptideChecks },
+  retro: { ranges: Object.values(retroRanges).flat(), checks: retroChecks },
 };
 const animatedProfiles = Object.keys(materialControls);
 const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled",
-  ...Object.keys(slimeChecks), ...Object.keys(riptideChecks)];
+  ...Object.keys(slimeChecks), ...Object.keys(riptideChecks), ...Object.keys(retroChecks)];
 const animationRates = ["15", "30", "60", "native"];
 const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
+  inkMode: "automatic",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...slimeChecks,
   ...riptideChecks,
+  ...retroChecks,
   ...Object.fromEntries(animatedProfiles.map((profile) => [`${profile}Rate`, "30"])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
   gemstones: gemstoneDefaults,
+  tuning: {},
 };
 const presets = [
   ["Clear Glass", { tint: 16, glassFrost: 0, dispersion: .16 }],
@@ -115,10 +133,14 @@ const presets = [
   ["Extremely Suspicious Slime", { mineralProfile: "slime", slimeTransparency: .25, slimeMotion: .42,
     slimeViscosity: .83, slimeEyeActivity: .94, slimeCursor: true }],
   ...riptidePresets,
+  ...retroPresets,
 ];
 const $ = (selector) => document.querySelector(selector);
 const byId = (id) => document.getElementById(id);
 const status = (message) => { byId("wallpaperStatus").textContent = message; };
+
+const detailProfiles = ["jade", "patina", ...animatedProfiles];
+const tuningRanges = (slot) => slot.endsWith("-opal") ? ranges.opalOptics : ranges.mineralOptics;
 
 function normalize(stored = {}) {
   const settings = { ...defaults };
@@ -134,6 +156,7 @@ function normalize(stored = {}) {
   if (stored.material === "standard") settings.glassEnabled = false;
   if (["liquid", "opal", "mineral"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
+  if (["automatic", "light", "dark"].includes(stored.inkMode)) settings.inkMode = stored.inkMode;
   if (mineralByKey.has(stored.mineralProfile)) settings.mineralProfile = stored.mineralProfile;
   for (const profile of animatedProfiles) {
     const key = `${profile}Rate`;
@@ -147,6 +170,12 @@ function normalize(stored = {}) {
     }
     return [profile, values];
   }));
+  settings.tuning = {};
+  for (const [slot, values] of Object.entries(stored.tuning ?? {})) {
+    if (!slot.endsWith("-opal") && (!mineralByKey.has(slot) || detailProfiles.includes(slot)) || !values) continue;
+    settings.tuning[slot] = Object.fromEntries(tuningRanges(slot).map(([key, , , min, max, , initial]) =>
+      [key, Number.isFinite(values[key]) ? Math.min(max, Math.max(min, values[key])) : initial]));
+  }
   return settings;
 }
 
@@ -185,7 +214,18 @@ function loadAppearance() {
 const appearance = loadAppearance();
 let storageWarned = false;
 let videoBusy = false;
-const video = byId("videoWallpaper");
+const video = (() => {
+  const host = byId("videoHost");
+  let root = host.shadowRoot;
+  if (!root) {
+    // No declarative shadow DOM: build the same tree by hand.
+    const template = host.querySelector("template");
+    root = host.attachShadow({ mode: "open" });
+    root.append(document.importNode(template.content, true));
+    template.remove();
+  }
+  return root.getElementById("videoWallpaper");
+})();
 const image = byId("wallpaperImage");
 const picker = byId("appearancePresets");
 const backdropInputs = document.querySelectorAll('input[name="wallpaperKind"]');
@@ -275,6 +315,11 @@ function renderSettings() {
   byId("mineralSettings").hidden = material !== "mineral";
   byId("amberOptics").hidden = settings.mineralProfile !== "amber";
   byId("rubyOptics").hidden = settings.mineralProfile !== "ruby";
+  // Jade and Patina carry their own refraction control.
+  byId("mineralOptics").hidden = ["jade", "patina"].includes(settings.mineralProfile) || animatedProfiles.includes(settings.mineralProfile);
+  byId("inkMode").value = settings.inkMode;
+  byId("jadeSettings").hidden = settings.mineralProfile !== "jade";
+  byId("patinaSettings").hidden = settings.mineralProfile !== "patina";
   for (const profile of animatedProfiles) {
     byId(`${profile}Settings`).hidden = renderer !== profile;
     byId(`${profile}Rate`).value = settings[`${profile}Rate`];
@@ -304,8 +349,29 @@ function renderSettings() {
   persist();
 }
 
+// Opal's controls serve both Milky and Black Opal, and the general mineral
+// controls serve seven stones. Each of those surfaces keeps its own copy:
+// leaving one stores its values, returning to it brings them back. Every
+// other material already has controls of its own.
+function tuningSlot(settings, night = automaticNight.matches) {
+  if (settings.material === "opal") {
+    return settings.opalMode === "night" || settings.opalMode === "automatic" && night ? "black-opal" : "milky-opal";
+  }
+  return settings.material === "mineral" && !detailProfiles.includes(settings.mineralProfile) ? settings.mineralProfile : null;
+}
+function swapTuning(before, after) {
+  if (before === after) return;
+  const settings = appearance.current;
+  const tuning = { ...settings.tuning };
+  if (before) tuning[before] = Object.fromEntries(tuningRanges(before).map(([key]) => [key, settings[key]]));
+  if (after && tuning[after]) Object.assign(settings, tuning[after]);
+  settings.tuning = tuning;
+}
+
 function edit(key, value) {
+  const before = tuningSlot(appearance.current);
   appearance.current[key] = value;
+  swapTuning(before, tuningSlot(appearance.current));
   picker.value = "";
   renderSettings();
 }
@@ -408,16 +474,21 @@ renderPresets();
 byId("mineralProfile").replaceChildren(...minerals.map(({ key, name, variant }) => new Option(`${name} — ${variant}`, key)));
 glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
+byId("inkMode").addEventListener("change", ({ target }) => edit("inkMode", target.value));
 byId("mineralProfile").addEventListener("change", ({ target }) => edit("mineralProfile", target.value));
 for (const profile of animatedProfiles) {
   const key = `${profile}Rate`;
   byId(key).addEventListener("change", ({ target }) => edit(key, target.value));
 }
 automaticNight.addEventListener("change", () => {
-  if (appearance.current.material === "opal" && appearance.current.opalMode === "automatic") renderSettings();
+  if (appearance.current.material !== "opal" || appearance.current.opalMode !== "automatic") return;
+  swapTuning(tuningSlot(appearance.current, !automaticNight.matches), tuningSlot(appearance.current));
+  renderSettings();
 });
 byId("resetOpal").addEventListener("click", () => {
   for (const [key] of ranges.opalOptics) appearance.current[key] = defaults[key];
+  const { "milky-opal": milky, "black-opal": black, ...tuning } = appearance.current.tuning ?? {};
+  appearance.current.tuning = tuning;
   appearance.current.gemstones = {
     ...appearance.current.gemstones,
     "milky-opal": gemstoneDefaults["milky-opal"],

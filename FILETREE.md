@@ -4,15 +4,19 @@
 FabGUI/
 ├── .gitignore                         Ignore caches and local video files
 ├── FILETREE.md                        Repository layout and file purposes
-├── LICENSE                            FabGUI's MIT license
+├── LICENSE                            GNU Affero GPL v3
 ├── README.md                          Installation, PWA, appearance and troubleshooting
 ├── SESSION.md                         Local release progress and verification
 ├── Screenshot_20261126_030158.png      Existing UI screenshot
 ├── Screenshot_20261126_030433.png      Existing UI screenshot
 ├── install.sh                         Userspace installer for pacman, apt, and DNF distributions
-├── server.py                          Loopback HTTP service, FabCLI jobs and background videos
+├── fabgui-app                         Desktop window launcher: FabGUI in its own browser process (private profile)
+├── server.py                          Loopback HTTP service, FabCLI jobs, background videos and saved view state (ui-state.json)
 ├── settings.json                      Default local FabCLI and download directory settings
 ├── update.sh                          Updater for the latest public main archive
+├── demo/
+│   ├── index.html                     Live material demo page (GitHub Pages)
+│   └── demo.js                        Sample cards and material dropdown on the app's renderer
 ├── backgrounds/
 │   ├── Gold-Gate-wallpaper-dark.png     Dark Gold-Gate source wallpaper
 │   ├── Gold-Gate-wallpaper.png          Light Gold-Gate source wallpaper
@@ -46,6 +50,7 @@ FabGUI/
 │       └── opal.frag.qsb              Compiled Qt shader pack
 └── static/
     ├── LIQUIDGL-NOTICE.txt             Attribution for the adapted LiquidGL optics
+    ├── ui-state.js                    Mirrors appearance and filters on the server; loads first
     ├── app.js                         Library, filters, jobs, downloads and authentication UI
     ├── appearance.css                 Optical layers and tabbed appearance panel styling
     ├── appearance.js                  Appearance controls, settings migration and presets
@@ -73,6 +78,10 @@ FabGUI/
     │   ├── mineral.glsl                 MineralGL shader shared with the standalone project
     │   ├── profiles.js                  Names and stable profile IDs for the Glass picker
     │   ├── riptide-settings.js          RiptideGL control ranges, switches, and five presets
+    │   ├── retro.glsl              RetroGL pixel grid, palette and CRT core
+    │   ├── retro-games.js          Eight self-playing games drawing a 160×90 frame
+    │   ├── retro-settings.js       RetroGL ranges, switch and presets
+    │   ├── mineral-detail-settings.js  JadeGL and PatinaGL ranges and uniform packing
     │   ├── riptide.glsl                 Portable wave, caustic, foam, and wildlife shading
     │   ├── slime-eyes.js                Deterministic gaze, rest, and blink poses for one pair
     │   └── slime.glsl                   Portable procedural flow, drips, bubbles and eye shading

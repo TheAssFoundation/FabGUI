@@ -12,6 +12,9 @@
 html { min-height: 100%; background: #1c1e23; }
 body { min-height: 100vh; position: relative; isolation: isolate; }
 .background-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+/* Nothing but FabGUI's own layers may paint in the stage: an element injected
+   here by an extension would sit on top of the canvas that draws the cards. */
+.background-stage > :not(#glassViewport, #wallpaperImage, #videoHost, #lineArtwork) { display: none !important; }
 #glassViewport { display: block; width: 100%; height: 100%; visibility: hidden; }
 #lineArtwork { display: none; }
 .backdrop-ready #glassViewport { visibility: visible; }
@@ -20,7 +23,8 @@ body { min-height: 100vh; position: relative; isolation: isolate; }
 :root:not([data-material="opal"]) #opalUnavailable,
 :root:not([data-material="mineral"]) #mineralUnavailable,
 :root:not([data-material="slime"]) #slimeUnavailable,
-:root:not([data-material="riptide"]) #riptideUnavailable { display: none; }
+:root:not([data-material="riptide"]) #riptideUnavailable,
+:root:not([data-material="retro"]) #retroUnavailable { display: none; }
 
 main { position: relative; z-index: 100; }
 header.top { isolation: isolate; background: #242830; border-bottom: 1px solid var(--border); }
@@ -58,6 +62,10 @@ header.top { isolation: isolate; background: #242830; border-bottom: 1px solid v
   --panel-2: rgba(4, 20, 37, .86);
 }
 .glass-ready[data-material="riptide"] .brand em { color: #b3f7ff; }
+.glass-ready[data-material="retro"] :is(.btn, .input, .appearance-tabs, .appearance-kind label) {
+  --panel-2: rgba(10, 24, 10, .88);
+}
+.glass-ready[data-material="retro"] .brand em { color: #c6e26a; }
 .appearance-material-group {
   margin-top: 8px;
   padding: 8px 10px;

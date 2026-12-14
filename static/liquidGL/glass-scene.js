@@ -1,6 +1,7 @@
 import { LiquidGlass } from "./fabgui-glass.js";
 import { mineralByKey, materialRenderer } from "../mineralGL/profiles.js";
 import { slimeEyePose } from "../mineralGL/slime-eyes.js";
+import { createArcade } from "../mineralGL/retro-games.js";
 
 const LINE_COLORS = ["#6e9cc8", "#a484c6", "#68c4ae", "#ca9c76", "#aeaed0", "#76bae4", "#d490b0", "#84d09c"];
 const FRAME_INTERVAL = 1000 / 30;
@@ -15,6 +16,10 @@ const ANIMATIONS = {
   },
   riptide: {
     speeds: (s) => [s.oceanMotion, s.oceanMotion * s.oceanCausticMotion, s.oceanMotion * s.oceanCurrentSpeed],
+  },
+  // The first phase is the arcade's game clock.
+  retro: {
+    speeds: (s) => [s.retroSpeed, 0, 0],
   },
 };
 
@@ -97,7 +102,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   const eyePanelActions = eyePanel.querySelector(".header-actions");
   const plates = new Map();
   const stats = { frames: 0, backdropFrames: 0, uploads: 0, cards: 0, overlays: 0,
-    slimeFrames: 0, riptideFrames: 0, eyeHosts: 0, wildlifeHosts: 0 };
+    slimeFrames: 0, riptideFrames: 0, retroFrames: 0, eyeHosts: 0, wildlifeHosts: 0 };
   const clocks = Object.fromEntries(Object.keys(ANIMATIONS).map((name) => [name, { phases: [0, 0, 0], last: null, due: 0 }]));
   let visibleAnimation;
   let eyeHost;
@@ -123,6 +128,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     mineral: { url: new URL("../mineralGL/mineral.glsl", import.meta.url), prepare: "prepareMineral" },
     slime: { url: new URL("../mineralGL/slime.glsl", import.meta.url), prepare: "prepareSlime" },
     riptide: { url: new URL("../mineralGL/riptide.glsl", import.meta.url), prepare: "prepareRiptide" },
+    retro: { url: new URL("../mineralGL/retro.glsl", import.meta.url), prepare: "prepareRetro" },
   };
   let night = null;
   let transition;
@@ -284,6 +290,67 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
       Math.min(height - radius * 1.25, Math.max(radius * 1.25, brand.top + brand.height * .5 - panel.top)), radius];
   }
 
+  // One arcade for the whole page. It advances by the game clock, so a
+  // suspended or frozen material leaves the games where they were.
+  let arcade;
+  let arcadeClock = 0;
+  function renderRetro(clock) {
+    arcade ??= createArcade((Date.now() & 0xffff) + 1);
+    const elapsed = Math.max(0, clock.phases[0] - arcadeClock);
+    arcadeClock = clock.phases[0];
+    const changed = arcade.step(elapsed, { genre: Math.round(settings.retroGenre), speed: 1, density: settings.retroDensity });
+    if (changed || !renderer.frameSize) renderer.uploadFrame(arcade.frame, arcade.width, arcade.height);
+  }
+
+  // Text colour follows what is actually on screen. Twice a second the
+  // composited frame is reduced to 24x24 and the luminance under the glass
+  // surfaces is averaged; the polarity only flips once that average has
+  // clearly crossed over (hysteresis), so video and animated materials do
+  // not make the text flicker. The material's nominal polarity is the start.
+  const inkProbe = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(24, 24).getContext("2d", { willReadFrequently: true }) : null;
+  let inkLight = null, inkMaterial, inkDue = 0;
+  function inkPolarity(nominal, material, now) {
+    if (settings.inkMode === "light") return false;
+    if (settings.inkMode === "dark") return true;
+    if (material === "standard" || !inkProbe) return nominal;
+    // A different material, mineral or opal variant starts from its own polarity.
+    const surface = `${material}:${settings.mineralProfile}:${nominal}`;
+    if (inkLight === null || surface !== inkMaterial) {
+      inkLight = nominal;
+      inkMaterial = surface;
+      inkDue = now + 250;
+      // A static material may not paint again on its own; look twice more.
+      setTimeout(invalidate, 320);
+      setTimeout(invalidate, 900);
+      return inkLight;
+    }
+    if (now < inkDue) return inkLight;
+    inkDue = now + 500;
+    try {
+      inkProbe.drawImage(canvas, 0, 0, 24, 24);
+      const pixels = inkProbe.getImageData(0, 0, 24, 24).data;
+      const { width, height } = stage.getBoundingClientRect();
+      let sum = 0, count = 0;
+      for (const element of [...regular, ...grid.querySelectorAll(".asset-card")].slice(0, 80)) {
+        const box = element.getBoundingClientRect();
+        // The text of a card sits in its lower part, below the picture.
+        const x = Math.floor((box.left + box.width / 2) / width * 24), y = Math.floor((box.bottom - 40) / height * 24);
+        if (x < 0 || y < 0 || x > 23 || y > 23) continue;
+        const at = (y * 24 + x) * 4;
+        sum += (.2126 * pixels[at] + .7152 * pixels[at + 1] + .0722 * pixels[at + 2]) / 255;
+        count++;
+      }
+      if (count >= 2) {
+        const level = sum / count;
+        if (!inkLight && level > .60) inkLight = true;
+        else if (inkLight && level < .44) inkLight = false;
+      }
+    } catch (error) {
+      // A failed read keeps the current polarity.
+    }
+    return inkLight;
+  }
+
   function renderSlime(eyesBox) {
     const [time, flow, eyes] = clocks.slime.phases;
     if (!eyesBox || !settings.slimeEyes) return { time, flow };
@@ -423,15 +490,16 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
         }
       }
     }
+    if (material === "retro") renderRetro(clock);
     const animation = slime ? renderSlime(eyesBox) : riptide ? { phases: clock.phases, moving: animationEnabled } : undefined;
     renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0, animation);
     const nextVisible = clock && (boxes.length || shownOverlays) ? material : undefined;
     if (nextVisible && (nextVisible !== visibleAnimation || Boolean(eyesBox) !== Boolean(stats.eyeHosts))) schedule();
     visibleAnimation = nextVisible;
     root.classList.toggle("glass-ready", material !== "standard");
-    const light = material === "opal" && night < .5
+    const nominal = material === "opal" && night < .5
       || material === "mineral" && mineralByKey.get(settings.mineralProfile)?.light;
-    root.classList.toggle("light-optics", Boolean(light));
+    root.classList.toggle("light-optics", inkPolarity(Boolean(nominal), material, now));
     Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays,
       eyeHosts: Number(Boolean(eyesBox)), wildlifeHosts: Number(wildlifeHost) });
     mediaSource = source;

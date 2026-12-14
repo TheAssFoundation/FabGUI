@@ -2,6 +2,8 @@
 
 Browse and download your owned Epic Games / Fab library on Linux. FabGUI pairs [FabCLI](https://github.com/zirklerite/FabCLI) with a searchable card grid, refractive glass and opal materials, and an installable desktop window that launches from KDE Plasma.
 
+**[Try the materials in your browser ↗](https://theassfoundation.github.io/FabGUI/demo/)** · sample library cards drawn by FabGUI's own renderer, with a dropdown for every glass, opal and mineral material. No Fab account or backend is involved.
+
 
 ![Ten-second loop showing Crystal, Prism and Aurora glass over moving colored contours](docs/demos/fabgui-showcase.webp)
 
@@ -39,7 +41,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. With FabCLI 0.2.0 or newer, FabGUI also includes website-only listings and lets you search by seller, listing type, or file format. Website-only cards open on Fab for downloads. **Newest obtained** uses Fab's acquisition order and falls back to approximate library order where acquisition data is unavailable. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
-- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eleven materials in the Mineral picker, including RubyGL, SlimeGL, and RiptideGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
+- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of twelve materials in the Mineral picker, including RubyGL, SlimeGL, RiptideGL, and RetroGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in through a terminal and your regular browser, sign out, or view Epic/Fab session and account status (auth panel at the bottom of the page).
 
@@ -86,9 +88,13 @@ If your desktop does not activate systemd's `graphical-session.target`, run `sys
 
 Open <http://127.0.0.1:8000> after installation.
 
-### Install FabGUI as a desktop app
+### FabGUI desktop window
 
-Open <http://127.0.0.1:8000> in Brave, Chrome, or another Chromium-compatible browser. Click **Install FabGUI** when offered, or install it from the browser’s address bar or menu. The browser opens FabGUI in a standalone window and adds it to the desktop application launcher. On KDE Plasma, find **FabGUI** in Applications and pin it to your panel if you want. The [graphite FAB icon](static/icons/fabgui.svg) ships with the app. Use the same URL and browser profile to keep your appearance settings.
+The installer adds **FabGUI** to your application menu (`~/.local/share/applications/fabgui.desktop`, launcher `~/.local/share/fabgui/fabgui-app`). It opens FabGUI as an app window in Brave, Chromium or Chrome, in its own browser process with a private profile (`~/.local/share/fabgui/app-profile`). On KDE Plasma, pin it to your panel if you want. The [graphite FAB icon](static/icons/fabgui.svg) ships with the app. Set `FABGUI_BROWSER` to choose the browser.
+
+Why its own process: KDE Plasma attaches a browser's media player to the taskbar previews of all windows of that browser process. As a regular browser-installed web app, FabGUI's preview showed whatever that browser was playing (for example a YouTube video or the YouTube app). The private profile also keeps browser extensions away from FabGUI.
+
+Appearance settings and library filters are kept on the local server (`~/.local/share/fabgui/ui-state.json`) as well as in the browser, so the FabGUI window and any browser tab show the same look. If you installed FabGUI from the browser before, open that old app once after updating so it copies its settings to the server, then remove it from the browser's app menu and use the new **FabGUI** entry.
 
 The desktop app still uses the local `fabgui.service` and FabCLI. Fab downloads require the local backend and an internet connection. The service worker does not cache files or handle API requests.
 
@@ -139,7 +145,7 @@ curl -fsS http://127.0.0.1:8000/ | grep -n 'header-sort-tabs'
 
 To run without systemd, use `python3 ~/.local/share/fabgui/server.py` and make sure no other process is already listening on port 8000.
 
-To uninstall, use the browser's app menu to remove the desktop app. Run `systemctl --user disable --now fabgui.service`, remove `~/.config/systemd/user/fabgui.service`, and run `systemctl --user daemon-reload`. You can then remove `~/.local/share/fabgui` if you no longer need the server files, settings, or saved video. FabCLI and your downloaded assets are separate.
+To uninstall, remove `~/.local/share/applications/fabgui.desktop` (and any browser-installed FabGUI app from the browser's app menu). Run `systemctl --user disable --now fabgui.service`, remove `~/.config/systemd/user/fabgui.service`, and run `systemctl --user daemon-reload`. You can then remove `~/.local/share/fabgui` if you no longer need the server files, settings, saved look, window profile or saved video. FabCLI and your downloaded assets are separate.
 
 ## Appearance settings
 
@@ -179,7 +185,7 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
 
 ### MineralGL
 
-Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, **RubyGL**, **SlimeGL**, or **RiptideGL**. Each has its own optics and material structure. Profiles can be saved with an appearance preset.
+Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, **RubyGL**, **SlimeGL**, **RiptideGL**, or **RetroGL**. Each has its own optics and material structure. Profiles can be saved with an appearance preset.
 
 ### Gemstone update
 
@@ -204,6 +210,12 @@ Pick **Appearance → Glass → Mineral → SlimeGL — Living Ectoplasm**. Emer
 Pick **Appearance → Glass → Mineral → RiptideGL — Living Ocean** for rolling water, underwater caustics, and whitecaps. **Tropical Lagoon**, **Open Ocean**, **Midnight Ocean**, **Raging Riptide**, and **Glassy Sea** set five different conditions. Expand the four control groups to adjust the water, waves, underwater life, or weather, then save your own preset. Refraction is optional, and fish are confined to the header.
 
 [All five looks and the motion reel](docs/riptidegl.md)
+
+### RetroGL — An Arcade Inside
+
+Pick **Appearance → Glass → Mineral → RetroGL — An Arcade Inside** and the panels show miniature games that play themselves: space shooter, platformer, racing, dungeon crawler, pong, survivors-like, city builder and artillery. They are simulations, not recordings. Choose one game or rotate through all, set 1-bit or 2-bit color, one of four palettes, pixel size, speed and entity density, and add scanlines, phosphor persistence and screen curvature. **Pocket Arcade**, **Amber Mainframe**, **Frantic Cabinet**, and **Mosaic Lens** are the presets.
+
+[Controls and renderer](docs/retrogl.md)
 
 ## Security
 
@@ -231,7 +243,9 @@ change settings, start downloads, or read your library through FabGUI.
 - `qt/opalGL/` — reusable Qt Quick OpalGL component, compiled shader, and native preview.
 - `static/engine-sort.js` — engine-cap filter/sort overrides.
 - `static/LIQUIDGL-NOTICE.txt` — liquidGL attribution and license notice.
-- `static/manifest.json`, `static/install-app.js`, `static/service-worker.js`, and `static/icons/` — desktop PWA integration.
+- `fabgui-app` — opens the FabGUI desktop window in its own browser process.
+- `static/ui-state.js` — mirrors appearance and filters on the server so every browser profile shows the same FabGUI.
+- `static/manifest.json`, `static/install-app.js`, `static/service-worker.js`, and `static/icons/` — browser install support and icons.
 - `static/backgrounds/` — Gold-Gate and 40th Anniversary wallpapers.
 - `backgrounds/` — project source wallpapers (synced to static/backgrounds/).
 - `settings.json` — runtime settings.
@@ -240,4 +254,4 @@ change settings, start downloads, or read your library through FabGUI.
 
 ## License
 
-GPL-3.0
+AGPL-3.0-or-later. Versions published before December 8, 2026 were released under GPL-3.0 and remain available under it. The liquid glass optics adapt NaughtyDuk's liquidGL, which is MIT-licensed.

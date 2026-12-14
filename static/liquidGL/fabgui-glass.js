@@ -1,5 +1,6 @@
 // Optical profile and dispersion adapted from liquidGL by NaughtyDuk (MIT).
 import { mineralByKey, materialRenderer, amberInclusionDefaults } from "../mineralGL/profiles.js";
+import { mineralDetail } from "../mineralGL/mineral-detail-settings.js";
 
 const VERTEX = `#version 300 es
 precision highp float;
@@ -266,6 +267,10 @@ uniform int uProfile;
 uniform vec3 uAmberSettings;
 uniform vec4 uGemstone;
 uniform float uTransparency;
+uniform mat4 uDetail;
+uniform vec4 uDetailExtra;
+uniform vec2 uView; // refraction, view angle
+flat in float seed;
 out vec4 color;
 
 vec3 sampleMineralBackdrop(vec2 uv) {
@@ -275,8 +280,9 @@ vec3 sampleMineralBackdrop(vec2 uv) {
 ${source}
 
 void main() {
-  color = shadeMineral(point + halfBox, halfBox, radius, screen, uSize, uProfile, 1., 0.,
-    uAmberSettings, uGemstone, uTransparency);
+  color = shadeMineral(point + halfBox, halfBox, radius, screen, uSize, uProfile, uView.x, uView.y,
+    uAmberSettings, uGemstone, uTransparency, mod(seed, 64.),
+    MineralDetail(uDetail[0], uDetail[1], uDetail[2], uDetail[3], uDetailExtra));
   if (color.a <= 0.) discard;
 }`;
 }
@@ -380,6 +386,21 @@ vec4 shadeAnimatedOcean(vec2 local, vec2 normal, float distance, float aa) {
 }`, "shadeAnimatedOcean(local, normal, distance, aa)");
 }
 
+function retroFragment(source) {
+  return animatedFragment(source, `
+uniform sampler2D uFrame;
+uniform vec2 uFrameSize;
+uniform vec4 uCrt;`, `
+vec4 shadeAnimatedRetro(vec2 local) {
+  // uOptics: transparency, refraction, pixel size, colour depth.
+  // uCrt: scanlines, persistence, curvature, palette.
+  RetroSettings settings = RetroSettings(vec4(uOptics.z, uOptics.w, uCrt.w, uOptics.x), vec4(uCrt.xyz, uOptics.y));
+  RetroCell cell = retroCell(local, halfBox * 2., seed, settings, uFrameSize);
+  RetroSurface surface = shadeRetro(texture(uFrame, cell.uv), cell, local, settings);
+  return compositeAnimated(surface.screen, surface.opacity, surface.bend);
+}`, "shadeAnimatedRetro(local)");
+}
+
 function oceanLightning(time, frequency) {
   if (frequency <= 0) return 0;
   // One pulse in each long slot, with margins that keep adjacent pulses apart.
@@ -432,7 +453,7 @@ export class LiquidGlass {
   }
 
   prepareMineral(source) {
-    this.mineral = program(this.gl, mineralFragment(source), "Size Backdrop Profile AmberSettings Gemstone Transparency");
+    this.mineral = program(this.gl, mineralFragment(source), "Size Backdrop Profile AmberSettings Gemstone Transparency Detail DetailExtra View");
   }
 
   prepareSlime(source) {
@@ -441,6 +462,23 @@ export class LiquidGlass {
 
   prepareRiptide(source) {
     this.riptide = program(this.gl, riptideFragment(source), "Size Backdrop Time Optics Finish Waves Wind Caustic Foam Sky Plankton WildlifeDensity WildlifeHost");
+  }
+
+  prepareRetro(source) {
+    const { gl } = this;
+    this.retro = program(gl, retroFragment(source), "Size Backdrop Optics Frame FrameSize Crt");
+    // The arcade frame is read one texel per virtual pixel.
+    this.frameTexture = texture(gl);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
+  uploadFrame(pixels, width, height) {
+    const { gl } = this;
+    if (!this.frameTexture) return;
+    gl.bindTexture(gl.TEXTURE_2D, this.frameTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    this.frameSize = [width, height];
   }
 
   resize(width, height, dpr) {
@@ -526,7 +564,16 @@ export class LiquidGlass {
     const effect = material === "liquid" ? this.glass : this[material];
     const slime = effect && material === "slime";
     const riptide = effect && material === "riptide";
-    if (effect === this.glass) {
+    if (effect && material === "retro") {
+      const u = this.use(effect);
+      gl.uniform4f(u.Optics, settings.retroTransparency, settings.retroRefraction, settings.retroPixel, settings.retroDepth);
+      gl.uniform4f(u.Crt, settings.retroScanlines, settings.retroPersistence, settings.retroCurvature, settings.retroPalette);
+      gl.uniform2fv(u.FrameSize, this.frameSize ?? [1, 1]);
+      gl.uniform1i(u.Frame, 1);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.frameTexture);
+      gl.activeTexture(gl.TEXTURE0);
+    } else if (effect === this.glass) {
       const u = this.use(effect);
       for (const [uniform, key] of Object.entries(GLASS_UNIFORMS)) gl.uniform1f(u[uniform], settings[key]);
       // Legacy bevelWidth was a fraction. Its reference is now a fixed 80px
@@ -537,9 +584,9 @@ export class LiquidGlass {
     } else if (effect && settings.material === "opal") {
       const u = this.use(effect);
       gl.uniform4f(u.TintAndNight, 1, 1, 1, night);
-      gl.uniform4f(u.Optics, settings.opalDensity, 1.45, settings.opalRefraction, settings.opalScattering);
-      gl.uniform4f(u.Mineral, settings.opalDepth, settings.opalSpectrum, settings.opalScale, .78);
-      gl.uniform4f(u.Surface, .80, .80, 18, .88);
+      gl.uniform4f(u.Optics, settings.opalDensity, settings.opalIor ?? 1.45, settings.opalRefraction, settings.opalScattering);
+      gl.uniform4f(u.Mineral, settings.opalDepth, settings.opalSpectrum, settings.opalScale, settings.opalComplexity ?? .78);
+      gl.uniform4f(u.Surface, settings.opalParallax ?? .8, settings.opalReflectivity ?? .8, 18, settings.opalHighlight ?? .88);
       const milky = settings.gemstones["milky-opal"];
       const black = settings.gemstones["black-opal"];
       setGemstone(gl, u.Gemstone, Object.fromEntries(Object.keys(milky).map((key) =>
@@ -574,6 +621,13 @@ export class LiquidGlass {
     } else if (effect) {
       const u = this.use(effect);
       gl.uniform1i(u.Profile, mineralByKey.get(settings.mineralProfile)?.id ?? 0);
+      // Jade and Patina scale refraction with their own control.
+      const detail = mineralDetail(settings);
+      gl.uniform2f(u.View, detail ? 1 : settings.mineralRefraction ?? 1, settings.mineralViewAngle ?? 0);
+      if (detail) {
+        gl.uniformMatrix4fv(u.Detail, false, detail.slice(0, 16));
+        gl.uniform4fv(u.DetailExtra, detail.slice(16));
+      }
       if (settings.mineralProfile === "sapphire" || settings.mineralProfile === "ruby") {
         setGemstone(gl, u.Gemstone, settings.gemstones[settings.mineralProfile]);
         gl.uniform1f(u.Transparency, settings.rubyTransparency);
